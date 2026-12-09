@@ -8,16 +8,29 @@ hidden_imports += collect_submodules('reportlab')
 hidden_imports += collect_submodules('ddddocr')
 hidden_imports += collect_submodules('cv2')
 
-# Bundle only the lightweight 13MB default OCR model (common_old.onnx), omitting the 52MB beta model (common.onnx) and 19MB detection model (common_det.onnx)
+# Bundle OCR models so both the default (common_old.onnx) and beta (common.onnx) fallbacks
+# have their model file present inside the frozen app. Without common.onnx, the beta
+# fallback silently fails on machines where common_old.onnx cannot be loaded (e.g. some
+# Windows 11 systems), producing the "ddddocr is not available" warning.
 ddddocr_datas = []
 try:
     dd_spec = importlib.util.find_spec('ddddocr')
     if dd_spec and dd_spec.submodule_search_locations:
         dd_path = list(dd_spec.submodule_search_locations)[0]
-        for fname in ['common_old.onnx', 'charsets.py', 'logo.png']:
+        for fname in ['common_old.onnx', 'common.onnx', 'charsets.py', 'logo.png']:
             fpath = os.path.join(dd_path, fname)
             if os.path.exists(fpath):
                 ddddocr_datas.append((fpath, 'ddddocr'))
+except Exception:
+    pass
+
+# Ensure onnxruntime native DLLs are bundled (Windows 11 C++ runtime resolution can differ
+# from Windows 10). Without these, DdddOcr() raises a DLL-load error that get_ocr() would
+# otherwise swallow.
+onnxruntime_binaries = []
+try:
+    from PyInstaller.utils.hooks import collect_dynamic_libs
+    onnxruntime_binaries = collect_dynamic_libs('onnxruntime')
 except Exception:
     pass
 
@@ -30,7 +43,7 @@ for pyd_path in glob.glob('pitcsuite/**/*.pyd', recursive=True):
 a = Analysis(
     ['pitcsuite.py'],
     pathex=[],
-    binaries=compiled_binaries,
+    binaries=compiled_binaries + onnxruntime_binaries,
     datas=[('pitcsuite\\assets', 'pitcsuite\\assets')] + ddddocr_datas,
     hiddenimports=hidden_imports,
     hookspath=[],

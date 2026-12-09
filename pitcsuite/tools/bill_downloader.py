@@ -20,23 +20,37 @@ from pitcsuite.config import config_path as _config_path
 from pitcsuite.tools.bill_scraper_logic import is_header_text, is_ac_header, is_sr_header
 
 _ocr_instance = None
+_ocr_error = None
+
 def get_ocr():
-    global _ocr_instance
+    """Return a ddddocr OCR instance, or None if unavailable.
+
+    The real initialization error is stored in :data:`_ocr_error` so callers can
+    surface it in the UI log instead of a generic "not installed" message.
+    """
+    global _ocr_instance, _ocr_error
     if _ocr_instance is None:
+        error = None
         try:
             import ddddocr
             try:
                 _ocr_instance = ddddocr.DdddOcr(show_ad=False)
-            except Exception:
+            except Exception as e_old:
                 # Fallback to beta model if common_old.onnx is missing or fails
-                _ocr_instance = ddddocr.DdddOcr(beta=True, show_ad=False)
+                try:
+                    _ocr_instance = ddddocr.DdddOcr(beta=True, show_ad=False)
+                except Exception as e_beta:
+                    error = f"default model: {e_old}; beta model: {e_beta}"
+                    _ocr_instance = False
         except Exception as exc:
-            try:
-                print(f"Warning: Failed to initialize ddddocr: {exc}")
-            except Exception:
-                pass
+            error = str(exc)
             _ocr_instance = False
+        _ocr_error = error
     return _ocr_instance if _ocr_instance else None
+
+
+def get_ocr_error():
+    return _ocr_error
 
 class BillWorkerSignals(QObject):
     log      = Signal(str)
@@ -539,7 +553,9 @@ class BillSoftPanel(QWidget):
                                 self.signals.log.emit(f"Solved CAPTCHA: {code}")
                                 time.sleep(0.3)
                             else:
-                                self.signals.log.emit("Warning: ddddocr is not available. Please install ddddocr.")
+                                err = get_ocr_error()
+                                detail = f" ({err})" if err else ""
+                                self.signals.log.emit(f"Warning: ddddocr is not available{detail}. Please install ddddocr.")
                     except Exception as e:
                         self.signals.log.emit(f"CAPTCHA solver error: {e}")
 

@@ -789,24 +789,32 @@ def load_spreadsheet(path):
 
 class PITCBillScraper:
     _ocr = None
+    _ocr_error = None
 
     @classmethod
     def get_ocr(cls):
         if cls._ocr is None:
+            error = None
             try:
                 import ddddocr
                 try:
                     cls._ocr = ddddocr.DdddOcr(show_ad=False)
-                except Exception:
+                except Exception as e_old:
                     # Fallback to beta model if common_old.onnx is missing or fails
-                    cls._ocr = ddddocr.DdddOcr(beta=True, show_ad=False)
+                    try:
+                        cls._ocr = ddddocr.DdddOcr(beta=True, show_ad=False)
+                    except Exception as e_beta:
+                        error = f"default model: {e_old}; beta model: {e_beta}"
+                        cls._ocr = False
             except Exception as exc:
-                try:
-                    print(f"Warning: Failed to initialize ddddocr: {exc}")
-                except Exception:
-                    pass
+                error = str(exc)
                 cls._ocr = False
+            cls._ocr_error = error
         return cls._ocr if cls._ocr else None
+
+    @classmethod
+    def get_ocr_error(cls):
+        return cls._ocr_error
 
     def __init__(self, delay=3.0, timeout=90, history_mode=None, url=None):
         self.delay = delay
@@ -1233,7 +1241,9 @@ class PITCBillScraper:
         if captcha_img and has_captcha_input:
             ocr = self.get_ocr()
             if not ocr:
-                raise RuntimeError("CAPTCHA detected on PITC bill portal, but ddddocr is not installed.")
+                err = self.get_ocr_error()
+                detail = f" ({err})" if err else ""
+                raise RuntimeError(f"CAPTCHA detected on PITC bill portal, but ddddocr is not available{detail}.")
 
             max_captcha_attempts = 5
             for attempt in range(max_captcha_attempts):
