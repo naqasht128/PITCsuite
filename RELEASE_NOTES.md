@@ -1,1 +1,1 @@
-🚀 **Windows 11 CAPTCHA/OCR fix:** Real OCR initialization errors now surface instead of a generic "not available" warning, and onnxruntime DLLs plus the beta OCR model are bundled so CAPTCHA solving works on Windows 11.
+🚀 **CP21c Converter update:** Updated the summary-mode Units column heading to `UNITS (TOTAL OF BOTH SETS)`.
