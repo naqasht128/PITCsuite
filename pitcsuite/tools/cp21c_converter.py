@@ -203,7 +203,7 @@ def convert_cp21c_pdf(pdf_path, excel_path, progress_callback=None, log_callback
     )
 
     if summary_only:
-        summary_headers = ['SR NO.', 'REFERENCE NUMBER', 'UNITS TO BE BILLED', 'FEEDER CD']
+        summary_headers = ['SR NO.', 'REFERENCE NUMBER', 'UNITS (TOTAL OF BOTH SETS)', 'FEEDER CD']
         for col_idx, h_name in enumerate(summary_headers, start=1):
             cell = ws.cell(row=1, column=col_idx, value=h_name)
             cell.font = header_font
