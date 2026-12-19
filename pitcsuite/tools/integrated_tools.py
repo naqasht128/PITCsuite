@@ -190,6 +190,9 @@ class BillScraperPanel(QWidget):
         form.addWidget(self.chk_history_6mo, 4, 1, 1, 2)
 
         form.setColumnStretch(1, 1)
+        self.summary_chk = QCheckBox("Ref No, Total Units Billed & Feeder Code Only")
+        self.summary_chk.setChecked(True)
+        form.addWidget(self.summary_chk, 2, 0, 1, 3)
         layout.addWidget(group)
         actions = QHBoxLayout(); self.start_btn = QPushButton("▶  START"); self.start_btn.setStyleSheet(START_BTN); self.start_btn.clicked.connect(self._start)
         self.stop_btn = QPushButton("■  STOP"); self.stop_btn.setStyleSheet(STOP_BTN); self.stop_btn.setEnabled(False); self.stop_btn.clicked.connect(self._stop)
@@ -519,6 +522,9 @@ class FileMoverPanel(QWidget):
             button.clicked.connect(lambda _, e=edit, k=kind: self._browse(e, k))
             form.addWidget(button, i, 2)
         form.setColumnStretch(1, 1)
+        self.summary_chk = QCheckBox("Ref No, Total Units Billed & Feeder Code Only")
+        self.summary_chk.setChecked(True)
+        form.addWidget(self.summary_chk, 2, 0, 1, 3)
         layout.addWidget(group)
         act_row = QHBoxLayout()
         self.start_btn = QPushButton("▶  MOVE FILES")
@@ -627,6 +633,9 @@ class CP52PostingCheckerPanel(QWidget):
         self.code_filter.setCurrentIndex(3)
         form.addWidget(self.code_filter, 3, 1, 1, 2, Qt.AlignLeft)
         form.setColumnStretch(1, 1)
+        self.summary_chk = QCheckBox("Ref No, Total Units Billed & Feeder Code Only")
+        self.summary_chk.setChecked(True)
+        form.addWidget(self.summary_chk, 2, 0, 1, 3)
         layout.addWidget(group)
 
         actions = QHBoxLayout()
@@ -995,10 +1004,11 @@ class CP21cWorker(QThread):
     done = Signal(str)
     failed = Signal(str)
 
-    def __init__(self, pdf_path, excel_path):
+    def __init__(self, pdf_path, excel_path, summary_only=False):
         super().__init__()
         self.pdf_path = pdf_path
         self.excel_path = excel_path
+        self.summary_only = summary_only
 
     def run(self):
         try:
@@ -1011,7 +1021,8 @@ class CP21cWorker(QThread):
                 self.pdf_path, 
                 self.excel_path, 
                 progress_callback=progress_cb, 
-                log_callback=self.log.emit
+                log_callback=self.log.emit,
+                summary_only=self.summary_only
             )
             self.done.emit(self.excel_path)
         except Exception as exc:
@@ -1051,6 +1062,9 @@ class CP21cConverterPanel(QWidget):
         form.addWidget(b2, 1, 2)
 
         form.setColumnStretch(1, 1)
+        self.summary_chk = QCheckBox("Ref No, Total Units Billed & Feeder Code Only")
+        self.summary_chk.setChecked(True)
+        form.addWidget(self.summary_chk, 2, 0, 1, 3)
         layout.addWidget(group)
 
         actions = QHBoxLayout()
@@ -1108,7 +1122,7 @@ class CP21cConverterPanel(QWidget):
         self.progress_bar.setValue(0)
         self.start_btn.setEnabled(False)
 
-        self.worker = CP21cWorker(pdf_path, excel_path)
+        self.worker = CP21cWorker(pdf_path, excel_path, summary_only=self.summary_chk.isChecked())
         self.worker.log.connect(self.log_box.append)
         self.worker.progress.connect(self._progress)
         self.worker.done.connect(self._done)

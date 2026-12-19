@@ -72,7 +72,7 @@ def assign_col(w):
         return 'FEEDER CD'
     return 'UNKNOWN'
 
-def convert_cp21c_pdf(pdf_path, excel_path, progress_callback=None, log_callback=None):
+def convert_cp21c_pdf(pdf_path, excel_path, progress_callback=None, log_callback=None, summary_only=False):
     """
     Extracts CP-21C electricity meter reading data from PDF and exports to a single-sheet Excel file.
     """
@@ -201,6 +201,105 @@ def convert_cp21c_pdf(pdf_path, excel_path, progress_callback=None, log_callback
         top=Side(style='thin', color='D3D3D3'),
         bottom=Side(style='thin', color='D3D3D3')
     )
+
+    if summary_only:
+        summary_headers = ['SR NO.', 'REFERENCE NUMBER', 'UNITS TO BE BILLED', 'FEEDER CD']
+        for col_idx, h_name in enumerate(summary_headers, start=1):
+            cell = ws.cell(row=1, column=col_idx, value=h_name)
+            cell.font = header_font
+            cell.fill = header_fill
+            cell.alignment = header_align
+            cell.border = thin_border
+        ws.row_dimensions[1].height = 28
+
+        def _parse_units(val):
+            if val is not None and str(val).strip():
+                try:
+                    return int(round(float(val)))
+                except ValueError:
+                    return 0
+            return 0
+
+        summary_records = []
+        current_consumer = None
+        for r in all_records:
+            ref_val = str(r.get('REFERENCE NUMBER', '') or '').strip()
+            if ref_val or current_consumer is None:
+                current_consumer = {
+                    'sr_no': r.get('Sr No.'),
+                    'ref_no': ref_val,
+                    'units': _parse_units(r.get('UNITS TO BE BILLED')),
+                    'feeder_cd': r.get('FEEDER CD', ''),
+                    'line_count': 1
+                }
+                summary_records.append(current_consumer)
+            else:
+                # Only sum 2nd line of reference No; ignore 3rd and 4th lines if blank
+                if current_consumer['line_count'] == 1:
+                    current_consumer['units'] += _parse_units(r.get('UNITS TO BE BILLED'))
+                    current_consumer['line_count'] = 2
+
+        total_units_billed = 0
+        total_corrs_units = 0
+
+        for row_idx, rec in enumerate(summary_records, start=2):
+            c1 = ws.cell(row=row_idx, column=1)
+            sr_val = rec['sr_no']
+            if sr_val is not None and str(sr_val).strip().isdigit():
+                c1.value = int(sr_val)
+                c1.number_format = '0'
+                c1.alignment = Alignment(horizontal='center')
+            c1.border = thin_border
+
+            c2 = ws.cell(row=row_idx, column=2)
+            if rec['ref_no']:
+                c2.value = rec['ref_no']
+                c2.number_format = '@'
+                c2.alignment = Alignment(horizontal='center')
+            c2.border = thin_border
+
+            c3 = ws.cell(row=row_idx, column=3)
+            c3.value = rec['units']
+            c3.number_format = '0'
+            c3.alignment = Alignment(horizontal='right')
+            c3.border = thin_border
+            total_units_billed += rec['units']
+
+            c4 = ws.cell(row=row_idx, column=4)
+            feeder_val = rec['feeder_cd']
+            if feeder_val is not None and str(feeder_val).strip():
+                fd_clean = str(feeder_val).strip()
+                if fd_clean.isdigit():
+                    c4.value = int(fd_clean)
+                    c4.number_format = '0'
+                else:
+                    c4.value = fd_clean
+                    c4.number_format = '@'
+                c4.alignment = Alignment(horizontal='center')
+            c4.border = thin_border
+
+        for col_letter, width in {'A': 10, 'B': 20, 'C': 20, 'D': 14}.items():
+            ws.column_dimensions[col_letter].width = width
+
+        os.makedirs(os.path.dirname(os.path.abspath(excel_path)), exist_ok=True)
+        wb.save(excel_path)
+        log(f"Excel workbook saved successfully to: {excel_path}", "SUCCESS")
+
+        log("--- Summary & Reconciliation ---")
+        log(f"Total Rows Written: {len(summary_records)}")
+        log(f"Total Units Billed: {total_units_billed:,}")
+        if expected_batch_units is not None:
+            diff_units = total_units_billed - expected_batch_units
+            log(f"Expected Batch Units Total: {expected_batch_units:,} (Difference: {diff_units})")
+
+        return {
+            'total_rows': len(summary_records),
+            'total_units': total_units_billed,
+            'total_corrs': total_corrs_units,
+            'expected_units': expected_batch_units,
+            'expected_corrs': expected_batch_corrs,
+            'sub_batches': sub_batch_readers
+        }
 
     for col_idx, h_name in enumerate(COL_HEADERS, start=1):
         cell = ws.cell(row=1, column=col_idx, value=h_name)
