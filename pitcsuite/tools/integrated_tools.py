@@ -41,7 +41,7 @@ class CP22TCheckerPanel(QWidget):
         self.worker = None
         self.pdf_paths = []
         layout = QVBoxLayout(self); layout.setSpacing(10)
-        layout.addWidget(lbl("CP 22T Posting", bold=True, color="#7eb8f7"))
+        layout.addWidget(lbl("CP 22T (Ch) Posting", bold=True, color="#7eb8f7"))
         layout.addWidget(lbl("Match CP22T PDF transaction records against an optional Excel list.", color="#556"))
         layout.addWidget(hline())
 
@@ -86,6 +86,91 @@ class CP22TCheckerPanel(QWidget):
         self.log_box.clear(); self.status.setText("Status: Working...")
         self.start_btn.setEnabled(False); self.stop_btn.setEnabled(True)
         self.worker = CP22TWorker(self.xlsx_ed.text().strip(), list(self.pdf_paths))
+        self.worker.log.connect(self._log); self.worker.done.connect(self._done); self.worker.failed.connect(self._failed)
+        self.worker.finished.connect(lambda: (self.start_btn.setEnabled(True), self.stop_btn.setEnabled(False)))
+        self.worker.start()
+
+    def _stop(self):
+        if self.worker and self.worker.isRunning():
+            self.worker.requestInterruption(); self.status.setText("Status: Finishing current operation...")
+
+    def _log(self, message): self.log_box.append(message)
+    def _done(self, output):
+        self.status.setText("Status: Completed"); notify(self, "Completed", f"Output saved to:\n{output}", file_path=output)
+    def _failed(self, message):
+        self.status.setText("Status: Failed"); notify(self, "Error", message, critical=True)
+
+
+class CP22TMCOWorker(QThread):
+    log = Signal(str)
+    done = Signal(str)
+    failed = Signal(str)
+
+    def __init__(self, xlsx_path, pdf_paths):
+        super().__init__()
+        self.xlsx_path = xlsx_path or None
+        self.pdf_paths = pdf_paths
+
+    def run(self):
+        try:
+            from pitcsuite.tools.cp22t_mco_posting_checker import run_mco_check
+            output = run_mco_check(self.xlsx_path, self.pdf_paths, self.log.emit)
+            self.done.emit(str(output))
+        except Exception as exc:
+            self.failed.emit(str(exc))
+
+
+class CP22TMCOCheckerPanel(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.worker = None
+        self.pdf_paths = []
+        layout = QVBoxLayout(self); layout.setSpacing(10)
+        layout.addWidget(lbl("CP 22T (MCO) Posting", bold=True, color="#7eb8f7"))
+        layout.addWidget(lbl("Match CP22T (MCO) PDF replacement records against an optional Excel list.", color="#556"))
+        layout.addWidget(hline())
+
+        group = QGroupBox("Inputs")
+        form = QVBoxLayout(group)
+        row = QHBoxLayout(); row.addWidget(QLabel("Excel (optional):"))
+        self.xlsx_ed = QLineEdit(); self.xlsx_ed.setReadOnly(True); self.xlsx_ed.setProperty("preferred_width", 245)
+        row.addWidget(self.xlsx_ed, 1)
+        browse = QPushButton("Browse"); browse.clicked.connect(self._browse_excel); row.addWidget(browse)
+        form.addLayout(row)
+        form.addWidget(QLabel("CP22T (MCO) PDFs:"))
+        self.pdf_list = QListWidget(); self.pdf_list.setMinimumHeight(110); form.addWidget(self.pdf_list)
+        buttons = QHBoxLayout()
+        add = QPushButton("Add PDFs"); add.clicked.connect(self._add_pdfs); buttons.addWidget(add)
+        clear = QPushButton("Clear"); clear.clicked.connect(self._clear_pdfs); buttons.addWidget(clear); buttons.addStretch()
+        form.addLayout(buttons)
+        layout.addWidget(group)
+
+        actions = QHBoxLayout()
+        self.start_btn = QPushButton("▶  START"); self.start_btn.setStyleSheet(START_BTN); self.start_btn.clicked.connect(self._start)
+        self.stop_btn = QPushButton("■  STOP"); self.stop_btn.setStyleSheet(STOP_BTN); self.stop_btn.setEnabled(False); self.stop_btn.clicked.connect(self._stop)
+        actions.addWidget(self.start_btn); actions.addWidget(self.stop_btn); actions.addStretch(); layout.addLayout(actions)
+        self.status = QLabel("Status: Idle"); self.status.setObjectName("statusLabel"); self.status.setProperty("role", "status"); self.status.setStyleSheet(get_status_style()); layout.addWidget(self.status)
+        self.log_box = QTextEdit(); self.log_box.setReadOnly(True); layout.addWidget(self.log_box)
+
+    def _browse_excel(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Excel input", "", "Excel files (*.xlsx *.xlsm);;All files (*.*)")
+        if path: self.xlsx_ed.setText(path)
+
+    def _add_pdfs(self):
+        paths, _ = QFileDialog.getOpenFileNames(self, "CP22T (MCO) PDFs", "", "PDF files (*.pdf);;All files (*.*)")
+        for path in paths:
+            if path not in self.pdf_paths:
+                self.pdf_paths.append(path); self.pdf_list.addItem(path)
+
+    def _clear_pdfs(self):
+        self.pdf_paths.clear(); self.pdf_list.clear()
+
+    def _start(self):
+        if not self.pdf_paths:
+            QMessageBox.warning(self, "Missing PDFs", "Please select at least one CP22T (MCO) PDF."); return
+        self.log_box.clear(); self.status.setText("Status: Working...")
+        self.start_btn.setEnabled(False); self.stop_btn.setEnabled(True)
+        self.worker = CP22TMCOWorker(self.xlsx_ed.text().strip(), list(self.pdf_paths))
         self.worker.log.connect(self._log); self.worker.done.connect(self._done); self.worker.failed.connect(self._failed)
         self.worker.finished.connect(lambda: (self.start_btn.setEnabled(True), self.stop_btn.setEnabled(False)))
         self.worker.start()

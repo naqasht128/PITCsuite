@@ -31,7 +31,7 @@ from pitcsuite.license_manager import (
     format_expiry_date, LicenseGateDialog
 )
 from pitcsuite.tools.integrated_tools import (
-    CP22TCheckerPanel, BillScraperPanel, FileMoverPanel,
+    CP22TCheckerPanel, CP22TMCOCheckerPanel, BillScraperPanel, FileMoverPanel,
     CP52PostingCheckerPanel, CP136PostingCheckerPanel, CP139PostingCheckerPanel, CP21cConverterPanel,
     AssessmentRealizationPanel
 )
@@ -45,7 +45,8 @@ TOOLS = [
     ("CP 52 Posting to PDF",          CP52PostingCheckerPanel, "cp52", "Process CP 52 posting records and generate PDF"),
     ("CP 139 Posting/PDF",            CP139PostingCheckerPanel, "cp139", "Verify CP 139 records & generate PDF reports"),
     ("CP 136/137 Posting",            CP136PostingCheckerPanel, "cp136", "Audit and verify CP 136 / 137 posting records"),
-    ("CP 22T Posting",                CP22TCheckerPanel, "cp22t", "Posting verification and reconciliation"),
+    ("CP 22T (Ch) Posting",           CP22TCheckerPanel, "cp22t", "Posting verification and reconciliation"),
+    ("CP 22T (MCO) Posting",          CP22TMCOCheckerPanel, "cp22t", "MCO replacement posting verification"),
     ("CP21c Converter",               CP21cConverterPanel, "cp21c", "Convert and format CP21c records"),
     ("Assessment Realization",        AssessmentRealizationPanel, "assessment_realization", "Extract government assessment & realization data"),
     ("PDF Merger",                    PDFMerger, "pdf_merger", "Merge, split, and stamp PDF documents"),

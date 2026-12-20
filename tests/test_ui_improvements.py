@@ -46,9 +46,14 @@ class TestUIImprovements(unittest.TestCase):
         self.assertIn("PITC Reports Downloader", tool_names)
         self.assertNotIn("PITC Report Downloader", tool_names)
 
-        # 9. CP 22T Posting
-        self.assertIn("CP 22T Posting", tool_names)
+        # 9. CP 22T (Ch) Posting & CP 22T (MCO) Posting
+        self.assertIn("CP 22T (Ch) Posting", tool_names)
+        self.assertIn("CP 22T (MCO) Posting", tool_names)
+        self.assertNotIn("CP 22T Posting", tool_names)
         self.assertNotIn("CP 22T Posting Checker", tool_names)
+        idx_ch = tool_names.index("CP 22T (Ch) Posting")
+        idx_mco = tool_names.index("CP 22T (MCO) Posting")
+        self.assertEqual(idx_mco, idx_ch + 1)
 
         # 10. Assessment Realization
         self.assertIn("Assessment Realization", tool_names)
