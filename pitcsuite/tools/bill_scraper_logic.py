@@ -796,16 +796,19 @@ class PITCBillScraper:
         if cls._ocr is None:
             error = None
             try:
-                import ddddocr
-                try:
-                    cls._ocr = ddddocr.DdddOcr(show_ad=False)
-                except Exception as e_old:
-                    # Fallback to beta model if common_old.onnx is missing or fails
+                import contextlib
+                import io
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    import ddddocr
                     try:
-                        cls._ocr = ddddocr.DdddOcr(beta=True, show_ad=False)
-                    except Exception as e_beta:
-                        error = f"default model: {e_old}; beta model: {e_beta}"
-                        cls._ocr = False
+                        cls._ocr = ddddocr.DdddOcr(show_ad=False)
+                    except Exception as e_old:
+                        # Fallback to beta model if common_old.onnx is missing or fails
+                        try:
+                            cls._ocr = ddddocr.DdddOcr(beta=True, show_ad=False)
+                        except Exception as e_beta:
+                            error = f"default model: {e_old}; beta model: {e_beta}"
+                            cls._ocr = False
             except Exception as exc:
                 error = str(exc)
                 cls._ocr = False
