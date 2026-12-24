@@ -1,1 +1,1 @@
-🚀 **CP21c Converter update:** Updated the summary-mode Units column heading to `UNITS (TOTAL OF BOTH SETS)`.
+• Performance improvements, enhancements, and stability updates in v2.8.121
