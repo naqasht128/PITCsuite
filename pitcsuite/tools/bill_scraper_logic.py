@@ -1642,6 +1642,11 @@ class PITCBillScraper:
                 for k in result:
                     if not k.startswith("_") and not is_dropped(k) and k not in ("scrape_status", "scrape status"):
                         all_keys.add(k)
+                try:
+                    self._save_workbook_state(workbook, sheet, path, row_records, all_keys)
+                except Exception as save_err:
+                    if log_callback:
+                        log_callback(f"Warning: Live save failed for {account}: {save_err}")
                 if progress:
                     progress(done, total, record)
 
@@ -1656,84 +1661,88 @@ class PITCBillScraper:
                     time.sleep(delay_step)
                     slept += delay_step
         finally:
-            all_keys.add("AC No.")
-            all_keys.add("BNo")
-            all_keys.add("SDiv")
-            all_keys.add("tariff")
-            all_keys.add("Protected/Non-Protected")
-            all_keys.add("san_load")
-            all_keys.add("status")
-            all_keys.add("Current Bill")
-            all_keys.add("Total FPA")
-            all_keys.add("adjustments")
-            all_keys.add("grand_total")
-            all_keys.add("payment")
-            all_keys.add("payment_date")
-            all_keys.add("Total Payment")
-            all_keys.add("Total Units")
-            all_keys.add("Meter Type")
-            all_keys.add("feeder")
-            all_keys.add("Remarks")
-            all_keys.discard("scrape_status")
-            all_keys.discard("scrape status")
+            self._save_workbook_state(workbook, sheet, path, row_records, all_keys)
 
-            if self.history_mode == "1yr":
-                for i in range(1, 12):
-                    all_keys.add(f"Month_{i}")
-                    all_keys.add(f"Status_{i}")
-                    all_keys.add(f"Units_{i}")
-                    all_keys.add(f"Bill (Rs.)_{i}")
-                    all_keys.add(f"Payment (Rs.)_{i}")
-                for k in list(all_keys):
-                    m = re.match(r"^(?:Month|Status|Units|Bill \(Rs\.\)|Payment \(Rs\.\))_(\d+)$", k)
-                    if m and int(m.group(1)) > 11:
-                        all_keys.discard(k)
-            elif self.history_mode == "6mo":
-                for i in range(1, 6):
-                    all_keys.add(f"Month_{i}")
-                    all_keys.add(f"Status_{i}")
-                    all_keys.add(f"Units_{i}")
-                    all_keys.add(f"Bill (Rs.)_{i}")
-                    all_keys.add(f"Payment (Rs.)_{i}")
-                for k in list(all_keys):
-                    m = re.match(r"^(?:Month|Status|Units|Bill \(Rs\.\)|Payment \(Rs\.\))_(\d+)$", k)
-                    if m and int(m.group(1)) > 5:
-                        all_keys.discard(k)
-            else:
-                for k in list(all_keys):
-                    if re.match(r"^(?:Month|Status|Units|Bill \(Rs\.\)|Payment \(Rs\.\))_\d+$", k):
-                        all_keys.discard(k)
+    def _save_workbook_state(self, workbook, sheet, path, row_records, all_keys):
+        """Write current row_records to sheet with ordered headers and save workbook."""
+        all_keys.add("AC No.")
+        all_keys.add("BNo")
+        all_keys.add("SDiv")
+        all_keys.add("tariff")
+        all_keys.add("Protected/Non-Protected")
+        all_keys.add("san_load")
+        all_keys.add("status")
+        all_keys.add("Current Bill")
+        all_keys.add("Total FPA")
+        all_keys.add("adjustments")
+        all_keys.add("grand_total")
+        all_keys.add("payment")
+        all_keys.add("payment_date")
+        all_keys.add("Total Payment")
+        all_keys.add("Total Units")
+        all_keys.add("Meter Type")
+        all_keys.add("feeder")
+        all_keys.add("Remarks")
+        all_keys.discard("scrape_status")
+        all_keys.discard("scrape status")
 
-            final_headers = order_output_headers([k for k in all_keys if not is_dropped(k)])
+        if self.history_mode == "1yr":
+            for i in range(1, 12):
+                all_keys.add(f"Month_{i}")
+                all_keys.add(f"Status_{i}")
+                all_keys.add(f"Units_{i}")
+                all_keys.add(f"Bill (Rs.)_{i}")
+                all_keys.add(f"Payment (Rs.)_{i}")
+            for k in list(all_keys):
+                m = re.match(r"^(?:Month|Status|Units|Bill \(Rs\.\)|Payment \(Rs\.\))_(\d+)$", k)
+                if m and int(m.group(1)) > 11:
+                    all_keys.discard(k)
+        elif self.history_mode == "6mo":
+            for i in range(1, 6):
+                all_keys.add(f"Month_{i}")
+                all_keys.add(f"Status_{i}")
+                all_keys.add(f"Units_{i}")
+                all_keys.add(f"Bill (Rs.)_{i}")
+                all_keys.add(f"Payment (Rs.)_{i}")
+            for k in list(all_keys):
+                m = re.match(r"^(?:Month|Status|Units|Bill \(Rs\.\)|Payment \(Rs\.\))_(\d+)$", k)
+                if m and int(m.group(1)) > 5:
+                    all_keys.discard(k)
+        else:
+            for k in list(all_keys):
+                if re.match(r"^(?:Month|Status|Units|Bill \(Rs\.\)|Payment \(Rs\.\))_\d+$", k):
+                    all_keys.discard(k)
 
-            if sheet.max_column > len(final_headers):
-                sheet.delete_cols(len(final_headers) + 1, sheet.max_column - len(final_headers))
-            if sheet.max_row > len(row_records) + 1:
-                sheet.delete_rows(len(row_records) + 2, sheet.max_row - (len(row_records) + 1))
+        final_headers = order_output_headers([k for k in all_keys if not is_dropped(k)])
 
+        if sheet.max_column > len(final_headers):
+            sheet.delete_cols(len(final_headers) + 1, sheet.max_column - len(final_headers))
+        if sheet.max_row > len(row_records) + 1:
+            sheet.delete_rows(len(row_records) + 2, sheet.max_row - (len(row_records) + 1))
+
+        for col_idx, h in enumerate(final_headers, 1):
+            sheet.cell(1, col_idx).value = h
+
+        for row_idx, record in enumerate(row_records, 2):
             for col_idx, h in enumerate(final_headers, 1):
-                sheet.cell(1, col_idx).value = h
+                val = record.get(h)
+                if h == "Remarks":
+                    raw_val = val if val is not None else record.get("scrape_status")
+                    if raw_val is not None:
+                        val_str = str(raw_val).strip().lower()
+                        val = "Fetched" if val_str in ("fetched", "processed", "ok", "done") else "Bill Not Found"
+                    else:
+                        val = ""
+                elif val is not None and should_be_numeric(h):
+                    val = excel_numeric_value(val)
+                sheet.cell(row_idx, col_idx).value = val if val is not None else ""
 
-            for row_idx, record in enumerate(row_records, 2):
-                for col_idx, h in enumerate(final_headers, 1):
-                    val = record.get(h)
-                    if h == "Remarks":
-                        raw_val = val if val is not None else record.get("scrape_status")
-                        if raw_val is not None:
-                            val_str = str(raw_val).strip().lower()
-                            val = "Fetched" if val_str in ("fetched", "processed", "ok", "done") else "Bill Not Found"
-                        else:
-                            val = ""
-                    elif val is not None and should_be_numeric(h):
-                        val = excel_numeric_value(val)
-                    sheet.cell(row_idx, col_idx).value = val if val is not None else ""
+        if hasattr(sheet, "auto_filter"):
+            max_c = len(final_headers)
+            max_r = len(row_records) + 1
+            sheet.auto_filter.ref = f"A1:{excel_col(max_c)}{max_r}"
 
-            if hasattr(sheet, "auto_filter"):
-                max_c = len(final_headers)
-                max_r = len(row_records) + 1
-                sheet.auto_filter.ref = f"A1:{excel_col(max_c)}{max_r}"
-
-            workbook.save(path)
+        workbook.save(path)
 
 
 class BillScraperApp(tk.Tk):
