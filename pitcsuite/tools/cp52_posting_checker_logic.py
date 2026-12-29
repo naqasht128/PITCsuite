@@ -392,7 +392,6 @@ def _load_relevant_pages(source_files: list[Path], account_keys: set[str], log) 
         selected = [page for index, page in enumerate(file_pages) if index in keep_indices]
         pages.extend(selected)
         loaded_count += len(selected)
-        log(f"  retained {len(selected)} relevant page(s) from {source_path.name}")
     log(f"Retained {loaded_count} relevant source page(s); building account index...")
     return pages
 
@@ -563,8 +562,8 @@ def add_sr_overlay(page, sr: object, output: Path) -> None:
         c.line(x, y - 2, x + text_width, y - 2)
         c.save()
         overlay = PdfReader(str(overlay_path)).pages[0]
-        page_obj.merge_page(overlay)
         writer.add_page(page_obj)
+        writer.pages[0].merge_page(overlay)
         with open(output, "wb") as out:
             writer.write(out)
     overlay_path.unlink(missing_ok=True)
@@ -696,9 +695,9 @@ def render_pdf_page(source_path: Path, page_number: int, result: MatchResult, ac
         c.line(x, y - 2, x + tw, y - 2)
     c.save()
     overlay = PdfReader(str(overlay_path)).pages[0]
-    original.merge_page(overlay)
     writer = PdfWriter()
     writer.add_page(original)
+    writer.pages[0].merge_page(overlay)
     with open(output, "wb") as f:
         writer.write(f)
     overlay_path.unlink(missing_ok=True)
@@ -861,7 +860,7 @@ def process_workbook(
                 made.append((result, out_pdf))
             code_cell.value = _codes_text(results)
             ws.cell(row, amount_col).value = _found_amount_value(results)
-            remarks_cell.value = "Found and extracted only"
+            remarks_cell.value = "Found and extracted"
             log(f"Row {row}: {remarks_cell.value} — {label} ({code_cell.value})")
         except Exception as exc:
             code_cell.value = ""
